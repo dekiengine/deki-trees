@@ -1,0 +1,25 @@
+{
+  "id": "deki-trees",
+  "displayName": "Trees",
+  "minEngine": "0.40.0",
+  "tags": [
+    "transform_3d"
+  ],
+  "buildDefine": "DEKI_PACKAGE_TREES",
+  "requires": [
+    "deki-rendering",
+    "deki-3d"
+  ],
+  "features": [
+    {
+      "id": "trees",
+      "displayName": "Tree generator",
+      "buildDefine": "DEKI_FEATURE_TREES",
+      "defaultEnabled": true,
+      "componentTypes": [
+        "TreeComponent"
+      ]
+    }
+  ],
+  "dependencies": {}
+}
