@@ -3,6 +3,7 @@
 #include "deki-3d/Mesh3DBackend.h"  // NextRevision
 
 #include <algorithm>
+#include <deki/profiling/Profiler.h>
 
 namespace DekiTrees
 {
@@ -107,6 +108,7 @@ TreeSpec TreeComponent::Spec() const
 
 void TreeComponent::Refresh()
 {
+    DEKI_PROFILE_SCOPE_C("components", "Tree grown");
     const TreeSpec spec = Spec();
     if (m_Grown && spec == m_GrownSpec)
     {

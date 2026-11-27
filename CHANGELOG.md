@@ -6,6 +6,8 @@ Notable changes to `deki-trees`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **A profiling scope** for growing a tree, shown in the editor Profiler's
+  Timeline.
 - **Tree.** A component that grows a tree from a few numbers and gives it to
   the Mesh on the same object to draw. Presets: Oak, Aspen, Tupelo, Fir, and
   Custom for a tree of your own.
