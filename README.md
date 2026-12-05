@@ -1,6 +1,6 @@
 # deki-trees
 
-> **Experimental.** New and unreleased. The component's properties and the
+> **Experimental.** New in 0.50. The component's properties and the
 > shape of the trees may change without a migration path.
 
 Trees grown from a few numbers, for the Deki engine. No model files: a tree is
