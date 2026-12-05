@@ -3,7 +3,7 @@
 Notable changes to `deki-trees`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
-## Unreleased
+## 0.50.0
 
 ### Added
 - **A profiling scope** for growing a tree, shown in the editor Profiler's
