@@ -1,5 +1,7 @@
 #include "TreeGenerator.h"
 
+#include "TreeEquations.h"
+
 #include <deki/LogSystem.h>
 #include <deki/providers/Memory.h>
 
@@ -138,25 +140,7 @@ struct Frame
     }
 };
 
-/// The paper's ShapeRatio: how long a branch is, of the longest, `ratio` of
-/// the way from the crown's top (0) to its foot (1).
-float ShapeRatio(CrownShape shape, float ratio)
-{
-    ratio = std::clamp(ratio, 0.0f, 1.0f);
-    switch (shape)
-    {
-        case CrownShape::Conical: return 0.2f + 0.8f * ratio;
-        case CrownShape::Spherical: return 0.2f + 0.8f * std::sin(kPi * ratio);
-        case CrownShape::Hemispherical: return 0.2f + 0.8f * std::sin(0.5f * kPi * ratio);
-        case CrownShape::Cylindrical: return 1.0f;
-        case CrownShape::TaperedCylindrical: return 0.5f + 0.5f * ratio;
-        case CrownShape::Flame: return ratio <= 0.7f ? ratio / 0.7f : (1.0f - ratio) / 0.3f;
-        case CrownShape::InverseConical: return 1.0f - 0.8f * ratio;
-        case CrownShape::TendFlame:
-            return ratio <= 0.7f ? 0.5f + 0.5f * ratio / 0.7f : 0.5f + 0.5f * (1.0f - ratio) / 0.3f;
-    }
-    return 1.0f;
-}
+using Equations::ShapeRatio;
 
 /// Takes the tree's corners and triangles. With no buffers it only counts
 /// them, which is how GrowTree learns what to allocate before a second
@@ -676,29 +660,10 @@ private:
     /// A stem's radius `along` it (0 its foot, 1 its tip): the paper's taper.
     float RadiusAt(const Stem& stem, float along) const
     {
-        const float taper = Level(stem.level).taper;
-        const float unit = taper < 1.0f ? taper : (taper < 2.0f ? 2.0f - taper : 0.0f);
-        const float tapered = stem.radius * (1.0f - unit * along);
-        float radius = tapered;
-        if (taper >= 1.0f)
-        {
-            // A tip rounded off, or a stem of beads.
-            const float fromTip = (1.0f - along) * stem.length;
-            const float depth = (taper < 2.0f || fromTip < tapered) ? 1.0f : taper - 2.0f;
-            const float inBead =
-                taper < 2.0f ? fromTip
-                             : std::fabs(fromTip - 2.0f * tapered * std::floor(fromTip / (2.0f * tapered) + 0.5f));
-            if (!(taper < 2.0f && inBead >= tapered))
-            {
-                const float under = tapered * tapered - (inBead - tapered) * (inBead - tapered);
-                radius = (1.0f - depth) * tapered + depth * std::sqrt(std::max(under, 0.0f));
-            }
-        }
+        float radius = Equations::TaperedRadius(stem.radius, stem.length, Level(stem.level).taper, along);
         if (stem.level == 0)
         {
-            // The trunk widens where it meets the ground.
-            const float y = std::max(1.0f - 8.0f * along, 0.0f);
-            radius *= m_Spec.flare * (std::pow(100.0f, y) - 1.0f) / 100.0f + 1.0f;
+            radius *= Equations::TrunkFlare(m_Spec.flare, along);
         }
         return std::max(radius, stem.length * 0.0004f);
     }
@@ -718,11 +683,11 @@ private:
         if (stem.level == 1)
         {
             // Fewer on a short branch.
-            count *= 0.2f + 0.8f * (stem.length / parentLength) / std::max(lengthChildMaxOfIt, 0.01f);
+            count = Equations::StemsOnABranch(next.branches, stem.length, parentLength, lengthChildMaxOfIt);
         }
         else if (stem.level > 1)
         {
-            count *= 1.0f - 0.5f * offsetOnParent / parentLength;
+            count = Equations::StemsOnATwig(next.branches, offsetOnParent, parentLength);
         }
         stem.children = std::clamp(static_cast<int>(count + 0.5f), 0, kMaxBranches);
         stem.childSpacing = (stem.length - stem.bare) / static_cast<float>(std::max(stem.children, 1));
@@ -792,9 +757,7 @@ private:
             // The bend at this segment's start.
             if (s > 0 || fork)
             {
-                float bend = level.curveBack == 0.0f ? level.curve / static_cast<float>(segments)
-                                                     : (s < (segments + 1) / 2 ? level.curve : level.curveBack) /
-                                                           (static_cast<float>(segments) * 0.5f);
+                float bend = Equations::CurveStep(level.curve, level.curveBack, s, segments);
                 bend += m_Chance.Vary(std::fabs(level.curveV)) / static_cast<float>(segments);
                 frame.TurnAboutX(bend * kDegrees);
                 if (straighten != 0.0f)
@@ -806,8 +769,7 @@ private:
                     // A twig turns upward by how far it leans and how it lies.
                     const float declination = std::acos(std::clamp(frame.z.y, -1.0f, 1.0f));
                     const float orientation = std::acos(std::clamp(frame.y.y, -1.0f, 1.0f));
-                    frame.TurnAboutX(-m_Spec.attractionUp * declination * std::cos(orientation) /
-                                     static_cast<float>(segments));
+                    frame.TurnAboutX(-Equations::AttractionStep(m_Spec.attractionUp, declination, orientation, segments));
                 }
             }
 
@@ -874,7 +836,7 @@ private:
                 // Each fork leans away, less the more the stem leans already,
                 // and goes its own way round the tree's upright.
                 const float lean =
-                    std::max(level.splitAngle + m_Chance.Vary(level.splitAngleV) - declination, 0.0f) * kDegrees;
+                    Equations::SplitLean(level.splitAngle + m_Chance.Vary(level.splitAngleV), declination) * kDegrees;
                 const float chance = m_Chance.Next();
                 float round = (20.0f + 0.75f * (30.0f + std::fabs(declination - 90.0f)) * chance * chance) * kDegrees;
                 if (m_Chance.Next() < 0.5f)
@@ -913,18 +875,17 @@ private:
         const float lengthChildMax = level.length + m_Chance.Vary(level.lengthV);
         Stem child;
         child.level = stem.level + 1;
-        const float grows = std::max(stem.length - stem.bare, 0.001f);
         if (stem.level == 0)
         {
-            child.length = stem.length * lengthChildMax * ShapeRatio(m_Spec.shape, (stem.length - offset) / grows);
+            child.length = Equations::BranchLength(stem.length, stem.bare, offset, lengthChildMax, m_Spec.shape);
         }
         else
         {
-            child.length = lengthChildMax * (stem.length - 0.6f * offset);
+            child.length = Equations::TwigLength(stem.length, offset, lengthChildMax);
         }
         child.length = std::max(child.length, stem.length * 0.02f);
         // As thick as its length says, and no thicker than the stem it leaves.
-        child.radius = std::min(stem.radius * std::pow(child.length / stem.length, m_Spec.ratioPower),
+        child.radius = std::min(Equations::ChildRadius(stem.radius, stem.length, child.length, m_Spec.ratioPower),
                                 RadiusAt(stem, offset / stem.length));
 
         float down = level.downAngle;
@@ -936,7 +897,7 @@ private:
         {
             // More low on its parent, less high on it.
             m_Chance.Next();
-            down += level.downAngleV * (1.0f - 2.0f * ShapeRatio(CrownShape::Conical, (stem.length - offset) / grows));
+            down = Equations::DownAngleByPlace(level.downAngle, level.downAngleV, stem.length, stem.bare, offset);
         }
         float round = 0.0f;
         if (level.rotate >= 0.0f)
