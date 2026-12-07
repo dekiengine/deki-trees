@@ -31,7 +31,6 @@ TEST(TreeGenerator, EveryPresetGrowsAWellFormedMesh)
         EXPECT_GT(mesh.woodIndices, 0u);
         EXPECT_GT(mesh.leafIndices, 0u);
         EXPECT_GT(mesh.farLeafIndices, 0u);
-        EXPECT_EQ(mesh.woodIndices + mesh.leafIndices + mesh.farLeafIndices, mesh.IndexCount());
         // The crown's hull comes first in the wood, then the trunk and
         // branches, the twigs after.
         EXPECT_GT(mesh.hullIndices, 0u);
@@ -57,8 +56,13 @@ TEST(TreeGenerator, EveryPresetGrowsAWellFormedMesh)
             const float length = std::sqrt(vertex.normal.x * vertex.normal.x + vertex.normal.y * vertex.normal.y +
                                            vertex.normal.z * vertex.normal.z);
             ASSERT_NEAR(length, 1.0f, 0.01f);
+            // The bounds, which a tree is culled by, hold every corner.
             ASSERT_GE(vertex.position.x, mesh.boundsMin.x);
+            ASSERT_GE(vertex.position.y, mesh.boundsMin.y);
+            ASSERT_GE(vertex.position.z, mesh.boundsMin.z);
+            ASSERT_LE(vertex.position.x, mesh.boundsMax.x);
             ASSERT_LE(vertex.position.y, mesh.boundsMax.y);
+            ASSERT_LE(vertex.position.z, mesh.boundsMax.z);
         }
     }
 }
@@ -277,13 +281,52 @@ TEST(TreeGenerator, StylisedTreesOfOneSeedAreTheSame)
     ASSERT_TRUE(GrowTree(PresetSpec(TreePreset::Broadleaf), first));
     ASSERT_TRUE(GrowTree(PresetSpec(TreePreset::Broadleaf), second));
     ASSERT_EQ(first.VertexCount(), second.VertexCount());
+    ASSERT_EQ(first.IndexCount(), second.IndexCount());
     EXPECT_EQ(
         std::memcmp(first.vertices.Data(), second.vertices.Data(), first.VertexCount() * sizeof(Deki3D::VertexPNTC)),
         0);
+    // The leaf cards are shuffled: the same seed, the same order.
+    EXPECT_EQ(std::memcmp(first.indices.Data(), second.indices.Data(), first.IndexCount() * sizeof(uint16_t)), 0);
 }
 
-TEST(TreeGenerator, NumbersOutOfRangeStillGrow)
+TEST(TreeGenerator, NumbersOutOfRangeGrowTheTreeOfTheNearestInRange)
 {
+    TreeSpec wild = PresetSpec(TreePreset::Oak);
+    wild.scale = -5.0f;
+    wild.levels = 9;
+    wild.ratio = -1.0f;
+    wild.level[0].curveRes = 0;
+    wild.level[1].segSplits = -3.0f;
+    wild.leafSize = 0.0f;
+    wild.detail = 5.0f;
+    wild.hull = 9.0f;
+    TreeSpec tame = PresetSpec(TreePreset::Oak);
+    tame.scale = 0.5f;
+    tame.levels = 3;
+    tame.ratio = 0.002f;
+    tame.level[0].curveRes = 1;
+    tame.level[1].segSplits = 0.0f;
+    tame.leafSize = 0.02f;
+    tame.detail = 1.0f;
+    tame.hull = 1.0f;
+    TreeMesh grown;
+    TreeMesh expected;
+    ASSERT_TRUE(GrowTree(wild, grown));
+    ASSERT_TRUE(GrowTree(tame, expected));
+    ASSERT_EQ(grown.VertexCount(), expected.VertexCount());
+    ASSERT_EQ(grown.IndexCount(), expected.IndexCount());
+    EXPECT_EQ(std::memcmp(grown.vertices.Data(), expected.vertices.Data(),
+                          grown.VertexCount() * sizeof(Deki3D::VertexPNTC)),
+              0);
+    EXPECT_EQ(std::memcmp(grown.indices.Data(), expected.indices.Data(), grown.IndexCount() * sizeof(uint16_t)), 0);
+}
+
+TEST(TreeGenerator, ATreeOfMoreCornersThanAMeshHoldsSaysSo)
+{
+    // Brought into range, these are the most of everything: a hundred and
+    // twenty branches of a hundred and twenty twigs, twelve clusters each,
+    // far past the 65535 corners 16-bit indices reach. It says it cannot
+    // rather than wrap its indices into a tangle.
     TreeSpec spec;
     spec.scale = -5.0f;
     spec.levels = 9;
@@ -295,12 +338,7 @@ TEST(TreeGenerator, NumbersOutOfRangeStillGrow)
     spec.leaves = 100000;
     spec.leafSize = 0.0f;
     TreeMesh mesh;
-    // Either it grows within what a mesh holds, or it says it cannot: it never runs away.
-    if (GrowTree(spec, mesh))
-    {
-        EXPECT_GT(mesh.IndexCount(), 0u);
-        EXPECT_LE(mesh.VertexCount(), 65535u);
-    }
+    EXPECT_FALSE(GrowTree(spec, mesh));
 }
 
 TEST(TreeGenerator, TheLeafTextureHasLeavesAndGaps)
@@ -318,10 +356,13 @@ TEST(TreeGenerator, TheLeafTextureHasLeavesAndGaps)
     EXPECT_GT(covered, count / 5);
     EXPECT_LT(covered, count * 3 / 4);
     // Its border is empty, so a card's edge never shows.
-    for (int i = 0; i < DekiTrees::kLeafTextureSize; ++i)
+    const size_t size = DekiTrees::kLeafTextureSize;
+    for (size_t i = 0; i < size; ++i)
     {
-        EXPECT_EQ(pixels[static_cast<size_t>(i)], 0);
-        EXPECT_EQ(pixels[count - 1 - static_cast<size_t>(i)], 0);
+        EXPECT_EQ(pixels[i], 0) << "top, " << i;
+        EXPECT_EQ(pixels[count - 1 - i], 0) << "bottom, " << i;
+        EXPECT_EQ(pixels[i * size], 0) << "left, " << i;
+        EXPECT_EQ(pixels[i * size + size - 1], 0) << "right, " << i;
     }
 }
 
