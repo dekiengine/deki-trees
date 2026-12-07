@@ -140,8 +140,6 @@ struct Frame
     }
 };
 
-using Equations::ShapeRatio;
-
 /// Takes the tree's corners and triangles. With no buffers it only counts
 /// them, which is how GrowTree learns what to allocate before a second
 /// growing fills it.
