@@ -147,13 +147,13 @@ class Builder
 {
 public:
     Builder() = default;
-    Builder(VertexPNTC* vertices, uint16_t* indices)
+    Builder(VertexPNTC* vertices, uint32_t* indices)
         : m_Vertices(vertices),
           m_Indices(indices)
     {
     }
 
-    uint16_t Corner(const Vector3& position, const Vector3& normal, float u, float v, uint32_t color)
+    uint32_t Corner(const Vector3& position, const Vector3& normal, float u, float v, uint32_t color)
     {
         if (m_Vertices)
         {
@@ -166,10 +166,10 @@ public:
         }
         m_Min = Vector3(std::min(m_Min.x, position.x), std::min(m_Min.y, position.y), std::min(m_Min.z, position.z));
         m_Max = Vector3(std::max(m_Max.x, position.x), std::max(m_Max.y, position.y), std::max(m_Max.z, position.z));
-        return static_cast<uint16_t>(m_VertexCount++);
+        return static_cast<uint32_t>(m_VertexCount++);
     }
 
-    void Triangle(uint16_t a, uint16_t b, uint16_t c)
+    void Triangle(uint32_t a, uint32_t b, uint32_t c)
     {
         if (m_Indices)
         {
@@ -187,7 +187,7 @@ public:
 
 private:
     VertexPNTC* m_Vertices = nullptr;
-    uint16_t* m_Indices = nullptr;
+    uint32_t* m_Indices = nullptr;
     uint32_t m_VertexCount = 0;
     uint32_t m_IndexCount = 0;
     Vector3 m_Min = Vector3(1e9f, 1e9f, 1e9f);
@@ -460,7 +460,7 @@ void GrowMasses(const TreeSpec& spec, const Crown& crown, Builder& builder)
         const Mass& mass = crown.masses[i];
         const float twist = Roll(i, spec.seed, 1301) * kTwoPi;
         const float lumps = 2.0f + std::floor(Roll(i, spec.seed, 1302) * 3.0f);
-        uint16_t first = 0;
+        uint32_t first = 0;
         for (int ring = 0; ring <= kMassRings; ++ring)
         {
             const float latitude = kPi * (static_cast<float>(ring) / kMassRings - 0.5f);  // from the foot up
@@ -478,7 +478,7 @@ void GrowMasses(const TreeSpec& spec, const Crown& crown, Builder& builder)
                 Vector3 slope(unit.x / mass.reach.x, unit.y / reachY, unit.z / mass.reach.z);
                 slope = slope.LengthSquared() > 1e-8f ? slope.Normalized() : Vector3(0.0f, 1.0f, 0.0f);
                 const LeafLook look = MassLook(spec, crown, place, slope);
-                const uint16_t corner =
+                const uint32_t corner =
                     builder.Corner(place, look.normal, static_cast<float>(side) / kMassSides,
                                    static_cast<float>(ring) / kMassRings, Shaded(look.color, look.shade));
                 if (ring == 0 && side == 0)
@@ -491,10 +491,10 @@ void GrowMasses(const TreeSpec& spec, const Crown& crown, Builder& builder)
         {
             for (int side = 0; side < kMassSides; ++side)
             {
-                const uint16_t a = static_cast<uint16_t>(first + ring * (kMassSides + 1) + side);
-                const uint16_t c = static_cast<uint16_t>(a + kMassSides + 1);
-                builder.Triangle(a, c, static_cast<uint16_t>(a + 1));
-                builder.Triangle(static_cast<uint16_t>(a + 1), c, static_cast<uint16_t>(c + 1));
+                const uint32_t a = static_cast<uint32_t>(first + ring * (kMassSides + 1) + side);
+                const uint32_t c = static_cast<uint32_t>(a + kMassSides + 1);
+                builder.Triangle(a, c, static_cast<uint32_t>(a + 1));
+                builder.Triangle(static_cast<uint32_t>(a + 1), c, static_cast<uint32_t>(c + 1));
             }
         }
     }
@@ -518,7 +518,7 @@ void GrowHull(const TreeSpec& spec, const Crown& crown, Builder& builder)
         const LeafLook look = LookAt(spec, crown, place);
         return builder.Corner(place, look.normal, 0.0f, 0.0f, Shaded(look.color, look.shade * kHullShade));
     };
-    uint16_t rings[kHullRings + 1];
+    uint32_t rings[kHullRings + 1];
     for (int ring = 0; ring <= kHullRings; ++ring)
     {
         // From above the lowest leaves to a little under the highest, and
@@ -546,7 +546,7 @@ void GrowHull(const TreeSpec& spec, const Crown& crown, Builder& builder)
             const float above = crown.reach[std::min(ring, kHullRings - 1)][sector];
             const float radius = (below + above) * 0.5f * spec.hull * closing;
             const float angle = (static_cast<float>(sector) + 0.5f) * kTwoPi / kHullSides - kPi;
-            const uint16_t at =
+            const uint32_t at =
                 corner(Vector3(middle.x + std::cos(angle) * radius, y, middle.z - std::sin(angle) * radius));
             if (side == 0)
             {
@@ -558,21 +558,21 @@ void GrowHull(const TreeSpec& spec, const Crown& crown, Builder& builder)
     {
         for (int side = 0; side < kHullSides; ++side)
         {
-            const uint16_t a = static_cast<uint16_t>(rings[ring] + side);
-            const uint16_t c = static_cast<uint16_t>(rings[ring + 1] + side);
-            builder.Triangle(a, static_cast<uint16_t>(a + 1), c);
-            builder.Triangle(static_cast<uint16_t>(a + 1), static_cast<uint16_t>(c + 1), c);
+            const uint32_t a = static_cast<uint32_t>(rings[ring] + side);
+            const uint32_t c = static_cast<uint32_t>(rings[ring + 1] + side);
+            builder.Triangle(a, static_cast<uint32_t>(a + 1), c);
+            builder.Triangle(static_cast<uint32_t>(a + 1), static_cast<uint32_t>(c + 1), c);
         }
     }
-    const uint16_t foot =
+    const uint32_t foot =
         corner(Vector3(middle.x, crown.low.y + height * (spec.leafLay == LeafLay::Fronds ? 0.02f : 0.2f), middle.z));
-    const uint16_t top = corner(Vector3(middle.x, crown.low.y + height * 0.95f, middle.z));
+    const uint32_t top = corner(Vector3(middle.x, crown.low.y + height * 0.95f, middle.z));
     for (int side = 0; side < kHullSides; ++side)
     {
-        const uint16_t low = static_cast<uint16_t>(rings[0] + side);
-        const uint16_t high = static_cast<uint16_t>(rings[kHullRings] + side);
-        builder.Triangle(foot, static_cast<uint16_t>(low + 1), low);
-        builder.Triangle(high, static_cast<uint16_t>(high + 1), top);
+        const uint32_t low = static_cast<uint32_t>(rings[0] + side);
+        const uint32_t high = static_cast<uint32_t>(rings[kHullRings] + side);
+        builder.Triangle(foot, static_cast<uint32_t>(low + 1), low);
+        builder.Triangle(high, static_cast<uint32_t>(high + 1), top);
     }
 }
 
@@ -692,14 +692,14 @@ private:
     }
 
     /// A ring of a stem's surface at `frame`. Returns its first corner.
-    uint16_t Ring(const Frame& frame, float radius, int sides, uint32_t color)
+    uint32_t Ring(const Frame& frame, float radius, int sides, uint32_t color)
     {
-        uint16_t first = 0;
+        uint32_t first = 0;
         for (int i = 0; i <= sides; ++i)
         {
             const float angle = static_cast<float>(i) * kTwoPi / static_cast<float>(sides);
             const Vector3 normal = frame.x * std::cos(angle) + frame.y * std::sin(angle);
-            const uint16_t corner = m_Builder.Corner(frame.origin + normal * radius, normal,
+            const uint32_t corner = m_Builder.Corner(frame.origin + normal * radius, normal,
                                                      static_cast<float>(i) / static_cast<float>(sides), 0.0f, color);
             if (i == 0)
             {
@@ -709,14 +709,14 @@ private:
         return first;
     }
 
-    void Join(uint16_t lower, uint16_t upper, int sides)
+    void Join(uint32_t lower, uint32_t upper, int sides)
     {
         for (int i = 0; i < sides; ++i)
         {
-            const uint16_t a = static_cast<uint16_t>(lower + i);
-            const uint16_t b = static_cast<uint16_t>(a + 1);
-            const uint16_t c = static_cast<uint16_t>(upper + i);
-            const uint16_t d = static_cast<uint16_t>(c + 1);
+            const uint32_t a = static_cast<uint32_t>(lower + i);
+            const uint32_t b = static_cast<uint32_t>(a + 1);
+            const uint32_t c = static_cast<uint32_t>(upper + i);
+            const uint32_t d = static_cast<uint32_t>(c + 1);
             m_Builder.Triangle(a, b, c);
             m_Builder.Triangle(b, d, c);
         }
@@ -744,7 +744,7 @@ private:
         // is thin and half hidden, and there are many.
         const bool onePiece = stem.level >= 2 && level.segSplits == 0.0f;
 
-        uint16_t ring = 0;
+        uint32_t ring = 0;
         if (wood)
         {
             const float along = static_cast<float>(first) / static_cast<float>(segments);
@@ -801,7 +801,7 @@ private:
             if (wood && (!onePiece || s + 1 == segments))
             {
                 const float along = static_cast<float>(s + 1) / static_cast<float>(segments);
-                const uint16_t next = Ring(frame, RadiusAt(stem, along), sides, BarkAt(stem, along));
+                const uint32_t next = Ring(frame, RadiusAt(stem, along), sides, BarkAt(stem, along));
                 Join(ring, next, sides);
                 ring = next;
             }
@@ -927,10 +927,10 @@ private:
     void Card(const Vector3& foot, const Vector3& across, const Vector3& up, const Vector3& normal, uint32_t footColor,
               uint32_t topColor)
     {
-        const uint16_t a = m_Builder.Corner(foot - across, normal, 0.0f, 0.0f, footColor);
-        const uint16_t b = m_Builder.Corner(foot + across, normal, 1.0f, 0.0f, footColor);
-        const uint16_t c = m_Builder.Corner(foot + across + up, normal, 1.0f, 1.0f, topColor);
-        const uint16_t d = m_Builder.Corner(foot - across + up, normal, 0.0f, 1.0f, topColor);
+        const uint32_t a = m_Builder.Corner(foot - across, normal, 0.0f, 0.0f, footColor);
+        const uint32_t b = m_Builder.Corner(foot + across, normal, 1.0f, 0.0f, footColor);
+        const uint32_t c = m_Builder.Corner(foot + across + up, normal, 1.0f, 1.0f, topColor);
+        const uint32_t d = m_Builder.Corner(foot - across + up, normal, 0.0f, 1.0f, topColor);
         m_Builder.Triangle(a, b, c);
         m_Builder.Triangle(a, c, d);
     }
@@ -1089,7 +1089,7 @@ private:
 /// tree, so any first share of its cards is spread over the whole crown.
 void Shuffle(TreeMesh& mesh, int32_t seed)
 {
-    uint16_t* cards = mesh.indices.Data() + mesh.woodIndices;
+    uint32_t* cards = mesh.indices.Data() + mesh.woodIndices;
     for (const uint32_t run : { mesh.leafIndices, mesh.farLeafIndices })
     {
         for (uint32_t left = run / kLeafCardIndices; left > 1; --left)
@@ -1298,7 +1298,7 @@ private:
     void Blob(int i)
     {
         const BlobPlan& b = m_Blob[i];
-        uint16_t first = 0;
+        uint32_t first = 0;
         const auto corner = [&](float latitude, float longitude, bool keep)
         {
             const Vector3 unit(std::cos(latitude) * std::cos(longitude), std::sin(latitude),
@@ -1311,7 +1311,7 @@ private:
             Vector3 crownNormal;
             const uint32_t color = Leafy(place, crownNormal, 0.92f);
             const Vector3 normal = (crownNormal * 0.7f + unit * 0.3f).Normalized();
-            const uint16_t at = m_Builder.Corner(place, normal, 0.0f, 0.0f, color);
+            const uint32_t at = m_Builder.Corner(place, normal, 0.0f, 0.0f, color);
             if (keep)
             {
                 first = at;
@@ -1319,7 +1319,7 @@ private:
             return at;
         };
         // Rings from just above the foot to just under the top, then the two poles.
-        uint16_t rings = 0;
+        uint32_t rings = 0;
         for (int r = 0; r < kRings; ++r)
         {
             const float latitude = kPi * ((static_cast<float>(r) + 1.0f) / (kRings + 1.0f) - 0.5f);
@@ -1332,23 +1332,23 @@ private:
                 rings = first;
             }
         }
-        const uint16_t foot = corner(-kPi * 0.5f, 0.0f, false);
-        const uint16_t top = corner(kPi * 0.5f, 0.0f, false);
+        const uint32_t foot = corner(-kPi * 0.5f, 0.0f, false);
+        const uint32_t top = corner(kPi * 0.5f, 0.0f, false);
         for (int r = 0; r + 1 < kRings; ++r)
         {
             for (int s = 0; s < kSides; ++s)
             {
-                const uint16_t a = static_cast<uint16_t>(rings + r * (kSides + 1) + s);
-                const uint16_t c = static_cast<uint16_t>(a + kSides + 1);
-                m_Builder.Triangle(a, static_cast<uint16_t>(a + 1), c);
-                m_Builder.Triangle(static_cast<uint16_t>(a + 1), static_cast<uint16_t>(c + 1), c);
+                const uint32_t a = static_cast<uint32_t>(rings + r * (kSides + 1) + s);
+                const uint32_t c = static_cast<uint32_t>(a + kSides + 1);
+                m_Builder.Triangle(a, static_cast<uint32_t>(a + 1), c);
+                m_Builder.Triangle(static_cast<uint32_t>(a + 1), static_cast<uint32_t>(c + 1), c);
             }
         }
-        const uint16_t high = static_cast<uint16_t>(rings + (kRings - 1) * (kSides + 1));
+        const uint32_t high = static_cast<uint32_t>(rings + (kRings - 1) * (kSides + 1));
         for (int s = 0; s < kSides; ++s)
         {
-            m_Builder.Triangle(foot, static_cast<uint16_t>(rings + s + 1), static_cast<uint16_t>(rings + s));
-            m_Builder.Triangle(static_cast<uint16_t>(high + s), static_cast<uint16_t>(high + s + 1), top);
+            m_Builder.Triangle(foot, static_cast<uint32_t>(rings + s + 1), static_cast<uint32_t>(rings + s));
+            m_Builder.Triangle(static_cast<uint32_t>(high + s), static_cast<uint32_t>(high + s + 1), top);
         }
     }
 
@@ -1364,8 +1364,8 @@ private:
             const uint32_t color = Leafy(place, crownNormal, 1.0f);
             return m_Builder.Corner(place, (crownNormal * 0.6f + outward * 0.4f).Normalized(), 0.0f, 0.0f, color);
         };
-        uint16_t outer = 0;
-        uint16_t middle = 0;
+        uint32_t outer = 0;
+        uint32_t middle = 0;
         for (int ring = 0; ring < 2; ++ring)
         {
             for (int s = 0; s <= kTierSides; ++s)
@@ -1376,7 +1376,7 @@ private:
                 const float reach = ring == 0 ? b.reach.x * (tip ? 1.0f : 0.8f) : b.reach.x * 0.52f;
                 const float y = ring == 0 ? (tip ? -0.12f : 0.0f) * b.reach.y : 0.42f * b.reach.y;
                 const Vector3 out(std::cos(a), 0.0f, -std::sin(a));
-                const uint16_t at =
+                const uint32_t at =
                     corner(rim + out * reach + Vector3(0.0f, y, 0.0f), (out + Vector3(0.0f, 0.7f, 0.0f)).Normalized());
                 if (s == 0)
                 {
@@ -1384,16 +1384,16 @@ private:
                 }
             }
         }
-        const uint16_t top = corner(apex, Vector3(0.0f, 1.0f, 0.0f));
-        const uint16_t under = corner(rim + Vector3(0.0f, 0.18f * b.reach.y, 0.0f), Vector3(0.0f, -1.0f, 0.0f));
+        const uint32_t top = corner(apex, Vector3(0.0f, 1.0f, 0.0f));
+        const uint32_t under = corner(rim + Vector3(0.0f, 0.18f * b.reach.y, 0.0f), Vector3(0.0f, -1.0f, 0.0f));
         for (int s = 0; s < kTierSides; ++s)
         {
-            const uint16_t a = static_cast<uint16_t>(outer + s);
-            const uint16_t c = static_cast<uint16_t>(middle + s);
-            m_Builder.Triangle(a, static_cast<uint16_t>(a + 1), c);
-            m_Builder.Triangle(static_cast<uint16_t>(a + 1), static_cast<uint16_t>(c + 1), c);
-            m_Builder.Triangle(c, static_cast<uint16_t>(c + 1), top);
-            m_Builder.Triangle(under, static_cast<uint16_t>(a + 1), a);
+            const uint32_t a = static_cast<uint32_t>(outer + s);
+            const uint32_t c = static_cast<uint32_t>(middle + s);
+            m_Builder.Triangle(a, static_cast<uint32_t>(a + 1), c);
+            m_Builder.Triangle(static_cast<uint32_t>(a + 1), static_cast<uint32_t>(c + 1), c);
+            m_Builder.Triangle(c, static_cast<uint32_t>(c + 1), top);
+            m_Builder.Triangle(under, static_cast<uint32_t>(a + 1), a);
         }
     }
 
@@ -1405,7 +1405,7 @@ private:
         Vector3 x = Vector3(0.0f, 1.0f, 0.0f).Cross(z);
         x = x.LengthSquared() > 1e-6f ? x.Normalized() : Vector3(1.0f, 0.0f, 0.0f);
         const Vector3 y = z.Cross(x);
-        uint16_t last = 0;
+        uint32_t last = 0;
         for (int k = 0; k <= steps; ++k)
         {
             const float t = static_cast<float>(k) / static_cast<float>(steps);
@@ -1413,12 +1413,12 @@ private:
             const float turn = m_Twist * t;
             const float shade = 0.62f + 0.38f * t;
             const uint32_t color = Shaded(m_Spec.bark, shade);
-            uint16_t first = 0;
+            uint32_t first = 0;
             for (int s = 0; s <= sides; ++s)
             {
                 const float a = static_cast<float>(s % sides) * kTwoPi / static_cast<float>(sides) + turn;
                 const Vector3 out = x * std::cos(a) + y * std::sin(a);
-                const uint16_t at =
+                const uint32_t at =
                     m_Builder.Corner(from + along * t + out * radius, out,
                                      static_cast<float>(s) / static_cast<float>(sides), t * 2.0f, color);
                 if (s == 0)
@@ -1430,10 +1430,10 @@ private:
             {
                 for (int s = 0; s < sides; ++s)
                 {
-                    const uint16_t a = static_cast<uint16_t>(last + s);
-                    const uint16_t c = static_cast<uint16_t>(first + s);
-                    m_Builder.Triangle(a, c, static_cast<uint16_t>(a + 1));
-                    m_Builder.Triangle(static_cast<uint16_t>(a + 1), c, static_cast<uint16_t>(c + 1));
+                    const uint32_t a = static_cast<uint32_t>(last + s);
+                    const uint32_t c = static_cast<uint32_t>(first + s);
+                    m_Builder.Triangle(a, c, static_cast<uint32_t>(a + 1));
+                    m_Builder.Triangle(static_cast<uint32_t>(a + 1), c, static_cast<uint32_t>(c + 1));
                 }
             }
             last = first;
@@ -1551,10 +1551,10 @@ private:
     void CardAt(const Vector3& foot, const Vector3& across, const Vector3& up, const Vector3& normal, uint32_t color)
     {
         const uint32_t footColor = color;
-        const uint16_t a = m_Builder.Corner(foot - across, normal, 0.0f, 0.0f, footColor);
-        const uint16_t b = m_Builder.Corner(foot + across, normal, 1.0f, 0.0f, footColor);
-        const uint16_t c = m_Builder.Corner(foot + across + up, normal, 1.0f, 1.0f, color);
-        const uint16_t d = m_Builder.Corner(foot - across + up, normal, 0.0f, 1.0f, color);
+        const uint32_t a = m_Builder.Corner(foot - across, normal, 0.0f, 0.0f, footColor);
+        const uint32_t b = m_Builder.Corner(foot + across, normal, 1.0f, 0.0f, footColor);
+        const uint32_t c = m_Builder.Corner(foot + across + up, normal, 1.0f, 1.0f, color);
+        const uint32_t d = m_Builder.Corner(foot - across + up, normal, 0.0f, 1.0f, color);
         m_Builder.Triangle(a, b, c);
         m_Builder.Triangle(a, c, d);
     }
@@ -1588,7 +1588,7 @@ bool GrowStylised(const TreeSpec& spec, TreeMesh& outMesh)
         Stylised(spec, counter, kParts[part]).Grow();
         counted[part] = counter.IndexCount() - before;
     }
-    if (counter.VertexCount() > 65535u || !outMesh.vertices.Allocate(counter.VertexCount(), Deki::Memory::External) ||
+    if (!outMesh.vertices.Allocate(counter.VertexCount(), Deki::Memory::External) ||
         !outMesh.indices.Allocate(counter.IndexCount(), Deki::Memory::External))
     {
         DEKI_LOG_ERROR("deki-trees: no room for a tree of %u corners", static_cast<unsigned>(counter.VertexCount()));
@@ -1812,12 +1812,6 @@ bool GrowTree(const TreeSpec& spec, TreeMesh& outMesh)
         const uint32_t before = counter.IndexCount();
         Growth(bounded, counter, kParts[part], crown).Grow();
         counted[part] = counter.IndexCount() - before;
-    }
-    if (counter.VertexCount() > 65535u)
-    {
-        DEKI_LOG_ERROR("deki-trees: a tree of %u corners is more than a mesh holds; give it fewer branches or leaves",
-                       static_cast<unsigned>(counter.VertexCount()));
-        return false;
     }
     if (!outMesh.vertices.Allocate(counter.VertexCount(), Deki::Memory::External) ||
         !outMesh.indices.Allocate(counter.IndexCount(), Deki::Memory::External))

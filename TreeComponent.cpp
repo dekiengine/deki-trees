@@ -146,7 +146,7 @@ void TreeComponent::Refresh()
     m_Mesh.layout = Deki3D::LayoutPNTC();
     m_Mesh.indices = m_Tree.indices.Data();
     m_Mesh.indexCount = m_Tree.IndexCount();
-    m_Mesh.indexBytes = 2;
+    m_Mesh.indexBytes = 4;
     m_Mesh.submeshes = m_Submeshes;
     m_Mesh.submeshCount = kParts;
     m_Mesh.boundsMin = m_Tree.boundsMin;

@@ -165,7 +165,7 @@ constexpr uint32_t kLeafCardIndices = 6;
 struct TreeMesh
 {
     Deki::Buffer<Deki3D::VertexPNTC> vertices;
-    Deki::Buffer<uint16_t> indices;
+    Deki::Buffer<uint32_t> indices;
 
     // The parts, as runs of the index buffer in this order.
     //
